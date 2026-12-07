@@ -1,0 +1,120 @@
+{
+  "name": "led-wall-kalibrator",
+  "productName": "LED Wall Kalibrator",
+  "version": "1.0.0",
+  "description": "Ein Panel einer LED-Wand mit RAW-Fotos an seine Nachbarn angleichen – Werte für NovaStar VMP",
+  "main": "src/main/main.js",
+  "type": "module",
+  "scripts": {
+    "start": "electron .",
+    "test": "node scripts/check-syntax.mjs && node --test test/*.test.js",
+    "lint": "node scripts/check-syntax.mjs",
+    "test:e2e": "node test/e2e/smoke.mjs test-output",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist": "electron-builder --publish never"
+  },
+  "author": "Prof. Dr.-Ing. Benjamin Müller",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "private": true,
+  "updateFeed": "https://github.com/BenjaminJMueller/led-wall-kalibrator/releases/latest/download/latest.json",
+  "dependencies": {
+    "libraw-wasm": "1.6.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "playwright": "^1.56.1"
+  },
+  "build": {
+    "appId": "de.pixelcampus.led-wall-kalibrator",
+    "afterSign": "scripts/mac-aftersign.cjs",
+    "productName": "LED Wall Kalibrator",
+    "copyright": "Copyright © 2026 Prof. Dr.-Ing. Benjamin Müller",
+    "files": [
+      "src/**/*",
+      "node_modules/libraw-wasm/dist/index.js",
+      "node_modules/libraw-wasm/dist/worker.js",
+      "node_modules/libraw-wasm/dist/libraw.js",
+      "node_modules/libraw-wasm/dist/libraw.wasm",
+      "node_modules/libraw-wasm/package.json",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.photography",
+      "identity": "-",
+      "artifactName": "LED-Wall-Kalibrator-mac.${ext}"
+    },
+    "dmg": {
+      "title": "LED Wall Kalibrator ${version}",
+      "artifactName": "LED-Wall-Kalibrator-${version}-mac.${ext}",
+      "window": {
+        "width": 640,
+        "height": 520
+      },
+      "iconSize": 80,
+      "contents": [
+        {
+          "x": 160,
+          "y": 120
+        },
+        {
+          "x": 480,
+          "y": 120,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 320,
+          "y": 462,
+          "type": "file",
+          "path": "build/readme-dmg.txt",
+          "name": "Bitte lesen – Read me.txt"
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "LED-Wall-Kalibrator-Setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ]
+    },
+    "portable": {
+      "artifactName": "LED-Wall-Kalibrator-Portable.${ext}"
+    }
+  }
+}

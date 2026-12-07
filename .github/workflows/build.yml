@@ -1,0 +1,101 @@
+name: Test & Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Unit-Tests (RAW, Messung, Vignettierung, Gain)
+        run: npm test
+      - name: App-Smoke-Test (Electron, LibRaw mit DNG, Klickpfad, Screenshots)
+        run: xvfb-run -a -s "-screen 0 1920x1080x24" npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: screenshots, path: test-output/ }
+
+  # DMG/EXE nur für Releases bauen (Push auf main, Tag, von Hand).
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Versionsnummer setzen (Tag v* oder fortlaufend x.y.<Lauf>)
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").${{ github.run_number }}"; fi
+          npm version "$V" --no-git-tag-version --allow-same-version
+      - name: Versionsnummer ins DMG-Fenster schreiben
+        if: runner.os == 'macOS'
+        run: |
+          CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          if [ -x "$CHROME" ]; then export CHROMIUM_PATH="$CHROME"; else npx playwright install chromium; fi
+          node scripts/dmg/render.mjs "$(node -p "require('./package.json').version")"
+      - name: Build
+        run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LED-Wall-Kalibrator-${{ matrix.os == 'macos-latest' && 'macOS' || 'Windows' }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.exe
+          if-no-files-found: error
+
+  # Direkter Download: jeder Push auf main ersetzt das Release „Neueste Version“,
+  # ein Tag v* legt zusätzlich ein festes Release mit dieser Versionsnummer an.
+  release:
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: LED-Wall-Kalibrator-*, path: out, merge-multiple: true }
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"; TAG="${GITHUB_REF_NAME}"; TITLE="LED Wall Kalibrator ${VERSION}"
+          else
+            VERSION="$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')").${{ github.run_number }}"
+            TAG="latest"; TITLE="LED Wall Kalibrator ${VERSION} (neueste Version)"
+            gh release delete latest --yes --cleanup-tag || true
+          fi
+          SUBJECT="$(git log -1 --format='%s')"
+          # Update-Information für die App (src/main/updater.js)
+          node -e '
+            const fs = require("fs"), c = require("crypto");
+            const f = (n) => ({ name: n, sha256: c.createHash("sha256").update(fs.readFileSync("out/" + n)).digest("hex"), size: fs.statSync("out/" + n).size });
+            fs.writeFileSync("out/latest.json", JSON.stringify({ version: process.argv[1], notes: process.argv[2], date: new Date().toISOString(),
+              files: { mac: f("LED-Wall-Kalibrator-mac.zip"), win: f("LED-Wall-Kalibrator-Setup.exe") } }, null, 2));
+          ' "$VERSION" "$SUBJECT"
+          cat out/latest.json
+          NOTES="Version ${VERSION} – ${SUBJECT}
+
+          **macOS**: LED-Wall-Kalibrator-${VERSION}-mac.dmg öffnen, App in Programme ziehen. Beim ersten Start blockiert macOS die nicht beglaubigte App: Systemeinstellungen → Datenschutz & Sicherheit → Dennoch öffnen (bis macOS 14: Rechtsklick → Öffnen). Anleitung liegt im DMG.
+          **Windows**: LED-Wall-Kalibrator-Setup.exe installieren oder LED-Wall-Kalibrator-Portable.exe ohne Installation starten."
+          gh release create "$TAG" out/*.dmg out/*.zip out/*.exe out/latest.json --target "$GITHUB_SHA" --title "$TITLE" --notes "$NOTES" --latest

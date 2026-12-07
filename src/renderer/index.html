@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' file: data: blob:;" />
+  <title>LED Wall Kalibrator</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+  <header class="toolbar">
+    <div class="tb-left">
+      <div class="doc"><span id="projectName">Neue Messung</span><span id="docState"></span></div>
+    </div>
+
+    <div class="modes" id="modes" role="tablist" aria-label="Arbeitsschritt">
+      <button data-mode="shoot" role="tab" class="on"><span class="n">1</span>Aufnehmen</button>
+      <button data-mode="mark" role="tab"><span class="n">2</span>Markieren</button>
+      <button data-mode="result" role="tab"><span class="n">3</span>Ergebnis</button>
+      <button data-mode="check" role="tab"><span class="n">4</span>Kontrolle</button>
+    </div>
+
+    <div class="tb-right">
+      <button class="tb" id="btnUndo" data-tip="Rückgängig" aria-label="Rückgängig"><i data-icon="undo"></i></button>
+      <button class="tb" id="btnRedo" data-tip="Wiederholen" aria-label="Wiederholen"><i data-icon="redo"></i></button>
+      <span class="tb-sep"></span>
+      <button class="tb" id="btnOpen" data-tip="Messung öffnen" aria-label="Messung öffnen"><i data-icon="open"></i></button>
+      <button class="tb" id="btnSave" data-tip="Messung speichern" aria-label="Messung speichern"><i data-icon="save"></i></button>
+      <button class="tb" id="btnHelp" data-tip="Hilfe" aria-label="Hilfe" aria-haspopup="menu"><i data-icon="help"></i></button>
+      <span class="tb-sep"></span>
+      <button class="tb label" id="btnPattern" data-tip="Testbild auf der LED-Wand ein- und ausschalten" aria-pressed="false"><span class="led"></span><span>Testbild</span></button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="sidebar" aria-label="Aufnahmen">
+      <div id="roundBar"></div>
+      <div id="stationList"></div>
+      <div class="side-adds">
+        <button class="side-add" id="btnAddStation" data-tip="Weiterer Kamerastandort, z. B. ein Foto je Panel in der Bildmitte"><i data-icon="plus" data-size="14"></i><span>Standort</span></button>
+      </div>
+      <div class="side-foot" id="overall"></div>
+    </nav>
+
+    <main class="stage" id="stage">
+      <canvas id="view" aria-label="Foto"></canvas>
+      <div class="stage-bar left">
+        <div class="seg dark" id="viewMode" role="tablist" aria-label="Darstellung">
+          <button data-view="photo" class="on" role="tab" data-tip="Foto, aufgehellt">Foto</button>
+          <button data-view="dev" role="tab" data-tip="Abweichung jedes Panels von der Referenz, farbig">Abweichung</button>
+        </div>
+      </div>
+      <div class="stage-bar right" role="toolbar" aria-label="Werkzeuge">
+        <button class="tool on" id="toolSelect" data-tip="Auswählen und verschieben (V)" aria-label="Auswählen" aria-pressed="true"><i data-icon="pointer"></i></button>
+        <button class="tool" id="toolTarget" data-tip="Ziel-Panel aufziehen: das Panel, das nicht passt (Z)" aria-label="Ziel aufziehen" aria-pressed="false"><i data-icon="target"></i></button>
+        <button class="tool" id="toolRef" data-tip="Referenz-Panel aufziehen: Nachbarn, an die angeglichen wird (N)" aria-label="Referenz aufziehen" aria-pressed="false"><i data-icon="square"></i></button>
+        <button class="tool" id="toolWall" data-tip="Ganze Wand aufziehen und in Kabinette teilen (W)" aria-label="Wand aufziehen" aria-pressed="false"><i data-icon="grid"></i></button>
+        <span class="tool-sep"></span>
+        <button class="tool on" id="tglClip" data-tip="Übersteuerte Stellen rot zeigen" aria-label="Übersteuerung zeigen" aria-pressed="true"><i data-icon="alert"></i></button>
+        <button class="tool" id="btnFit" data-tip="Ganzes Foto zeigen (0)" aria-label="Ganzes Foto zeigen"><i data-icon="focus"></i></button>
+      </div>
+      <div id="guide" class="coach" role="status"></div>
+      <div id="devLegend" class="dev-legend hidden"><span>−6 %</span><i></i><span>+6 %</span><b id="devLegendShot"></b></div>
+      <div id="dropHint" class="drop-hint hidden"><div><i data-icon="file" data-size="28"></i><b>RAW-Fotos hier ablegen</b><span>Die Farbe wird am Dateinamen erkannt oder der Reihe nach vergeben.</span></div></div>
+      <div id="busy" class="busy hidden" role="status"><span class="spin"></span><span id="busyText">Lade …</span></div>
+    </main>
+
+    <aside class="inspector" aria-label="Inspektor">
+      <div class="panes">
+        <section class="pane" data-pane="shoot" id="paneShoot"></section>
+        <section class="pane" data-pane="mark" id="paneMark"></section>
+        <section class="pane" data-pane="result" id="paneResult"></section>
+        <section class="pane" data-pane="check" id="paneCheck"></section>
+      </div>
+    </aside>
+  </div>
+
+  <div id="helpMenu" class="popover hidden" role="menu"></div>
+  <div id="onboarding" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="obTitle"></div>
+  <div id="tooltip" class="tooltip" role="tooltip"></div>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
